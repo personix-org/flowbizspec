@@ -1,0 +1,21 @@
+# Line endings, decided here rather than left to each machine.
+#
+# .editorconfig says LF, but it only speaks to editors. Git converts on checkout according to
+# core.autocrlf, which on Windows defaults to turning LF into CRLF — so without this file a
+# Windows clone gets CRLF, saves CRLF, and every line of every file it touches shows up as
+# changed. That is a diff nobody can review.
+#
+# `text=auto eol=lf` means: work out which files are text, and give them LF in the working tree
+# whatever the machine would have preferred.
+* text=auto eol=lf
+
+# Binaries, which must never be converted.
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.dll binary
+*.exe binary
+*.snk binary

@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/docs/">
+    <File Path="README.md" />
+    <File Path="SPEC.md" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/FlowBizSpec/FlowBizSpec.csproj" />
+    <Project Path="src/FlowBizSpec.Cli/FlowBizSpec.Cli.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/FlowBizSpec.Tests/FlowBizSpec.Tests.csproj" />
+    <Project Path="test/FlowBizSpec.Cli.Tests/FlowBizSpec.Cli.Tests.csproj" />
+  </Folder>
+</Solution>

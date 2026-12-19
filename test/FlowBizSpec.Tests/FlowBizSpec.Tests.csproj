@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/FlowBizSpec/FlowBizSpec.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The full example in the specification is itself a test case. -->
+    <None Include="../../SPEC.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

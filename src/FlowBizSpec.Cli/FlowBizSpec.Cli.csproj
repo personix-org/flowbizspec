@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>flowbiz</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="FlowBizSpec.Cli.Tests" />
+    <PackageReference Include="System.CommandLine" />
+    <ProjectReference Include="../FlowBizSpec/FlowBizSpec.csproj" />
+  </ItemGroup>
+</Project>

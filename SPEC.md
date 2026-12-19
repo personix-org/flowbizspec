@@ -32,12 +32,20 @@ Encoding is UTF-8. Sentences may be written in any language. Keywords and tags a
 
 Every line is one of:
 
-- **A keyword** in upper case followed by text, e.g. `IF all items are in stock`.
+- **A keyword** followed by text, e.g. `IF all items are in stock`. Keywords are not
+  case-sensitive, so `if`, `If` and `IF` are the same keyword. This document writes them in
+  upper case.
 - **A sentence**, one step described in plain language: `Charge the card.`
-- **A comment** starting with `//`. It is not rendered in diagrams and not checked.
+- **A comment** starting with `//`. It always takes a whole line, because `//` also appears in
+  web addresses inside sentences. It is not rendered in diagrams and not checked.
 - An empty line, which has no meaning.
 
 Tags (section 5) may be added anywhere in a line. Their order does not matter.
+
+A line whose first word is a keyword is always a keyword line. A sentence that would start
+with one, such as "Finish packaging the box", is reworded, or starts with any character that
+is not a letter, e.g. `"Finish" packaging the box.` or `- Finish packaging the box.` A leading
+underscore is the one such character that diagrams do not show: `_Finish packaging the box.`
 
 **Indentation defines nesting**, always two spaces per level. A tab is an error. Whatever is
 indented under a keyword belongs to its block.
@@ -83,10 +91,14 @@ step..reserve-goods
 input..order.items
 ```
 
-- Key and value consist of lower-case ASCII letters and digits. Inside, a single hyphen or a
-  single dot may separate characters, e.g. `reserve-goods` or `order.items`.
+- Key and value consist of letters and digits. Letters may be upper or lower case and may
+  carry diacritics, e.g. `actor..Jana` or `actor..účetní`. Inside, a single hyphen or a single
+  dot may separate characters, e.g. `reserve-goods` or `order.items`.
+- Tags are compared regardless of case, so `actor..Jana` and `actor..jana` are the same actor.
+  Diacritics count, so `actor..jána` is a different one.
 - A key starts with a letter, a value with a letter or a digit. Neither may start or end with
   a hyphen or a dot.
+- Dots inside a web address belong to the address, such a word is never a tag.
 - Two consecutive dots are only the separator, so it is always clear where the key ends and
   the value begins.
 - A key is a full English word. There are no abbreviations or aliases, every tag has exactly
@@ -109,13 +121,18 @@ and custom tags in slightly different styles.
 
 ## 6. Checks
 
-All checks are done by a single command-line tool. Editors and other tools call it.
+The checks are implemented by the libraries in section 9. The command-line tool and editor
+plugins call them.
 
 **Syntax** (error):
-- an unknown keyword, or a keyword written in lower case at the start of a line,
+- an unknown keyword, i.e. a word written in capitals at the start of a line that is not a
+  keyword, such as `WHEN`,
 - `ELSE`, `ELSE IF`, `UNTIL`, `ON TIMEOUT` or `ON FAILURE` without its counterpart,
-- `BRANCH` outside `IN PARALLEL`,
+- `BRANCH` outside `IN PARALLEL`, or anything else than `BRANCH` directly under it,
+- `STARTS WHEN` anywhere else than directly under `FLOW`,
 - indentation that is not a multiple of two spaces, or a tab,
+- a line nested by more than one level, or nested under a line that has no block, i.e. a
+  sentence, `STARTS WHEN`, `UNTIL`, `WAIT UNTIL`, `WAIT`, `RUN FLOW`, `FINISH` or `FAIL`,
 - a tag whose key or value contains characters that are not allowed,
 - a block with no lines.
 
@@ -133,20 +150,20 @@ document    = { line } ;
 line        = indent ( keywordLine | sentence | comment ) [ tags ] newline
             | newline ;
 indent      = { "  " } ;
-keywordLine = keyword [ text ] ;
+keywordLine = keyword [ text ] ;          (* keywords are case-insensitive *)
 keyword     = "FLOW" | "STARTS WHEN" | "IF" | "ELSE IF" | "ELSE"
             | "FOR EACH" | "WHILE" | "REPEAT" | "UNTIL"
             | "IN PARALLEL" | "BRANCH" | "WAIT UNTIL" | "WAIT"
             | "ON TIMEOUT" | "TRY" | "ON FAILURE" | "RUN FLOW"
             | "FINISH" | "FAIL" ;
-sentence    = text ;
+sentence    = text ;                      (* a line not starting with a keyword word *)
 comment     = "//" text ;
 tags        = tag { " " tag } ;
 tag         = key ".." value ;
-key         = lower { alnum } { separator alnum { alnum } } ;
+key         = letter { alnum } { separator alnum { alnum } } ;
 value       = alnum { alnum } { separator alnum { alnum } } ;
 separator   = "-" | "." ;
-alnum       = lower | digit ;
+alnum       = letter | digit ;           (* any Unicode letter, either case *)
 ```
 
 `AT MOST` and `IN` are part of the text of `WAIT UNTIL` and `FOR EACH` lines. Syntax
@@ -188,12 +205,17 @@ FLOW Order fulfillment flow..order actor..eshop
 
 Built one at a time, each with its own review:
 
-1. A C# command-line tool: the checks from section 6, a description skeleton generated from
-   the definition, and export to Mermaid and Excalidraw.
+1. A C# library and command-line tool, released on NuGet: the checks from section 6, a
+   description skeleton generated from the definition, and export to Mermaid and Excalidraw.
+   The library checks a file or text passed to it.
 2. An assistant skill and an n8n flow that fill sentences into the skeleton.
-3. A TextMate grammar for highlighting in VS Code, JetBrains IDEs, Sublime Text and GitHub.
-4. A language server (LSP) on top of the tool from item 1, for checks inside the editor.
-5. An Obsidian plugin with highlighting and checks.
+3. A TypeScript library, released on npm, with the same checks, for editor plugins.
+4. A TextMate grammar for highlighting in VS Code, Sublime Text and GitHub.
+5. An Obsidian plugin and a VS Code extension with highlighting and checks, both on top of the
+   TypeScript library.
+
+Both libraries pass one shared set of examples with their expected diagnostics, kept in this
+repository, so they never disagree on what is valid.
 
 ---
 

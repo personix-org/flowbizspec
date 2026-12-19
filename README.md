@@ -22,6 +22,19 @@ people who do not write code can read what a flow does, who does it and with whi
 
 - [Specification](SPEC.md) (draft)
 
+## Checking a description
+
+`flowbiz check` checks the syntax of a `.flowbiz` file, or of every `flowbiz` code block in a
+Markdown file. It is not released yet, so run it from the source with the .NET 11 SDK:
+
+```bash
+dotnet run --project src/FlowBizSpec.Cli -- check docs/order.flowbiz
+dotnet run --project src/FlowBizSpec.Cli -- check - --kind markdown < docs/order.md
+```
+
+Errors are printed as `file:line:column: error CODE: message`. The exit code is 0 without
+errors, 1 with errors and 2 when the command is wrong or the file cannot be read.
+
 ## License
 
 MIT
