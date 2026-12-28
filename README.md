@@ -17,8 +17,8 @@ FLOW Order fulfillment flow..order actor..eshop
     FINISH
 ```
 
-FlowBizSpec does not replace an executable workflow definition. It sits next to it, so that
-people who do not write code can read what a flow does, who does it and with which data.
+People who do not write code can read what a flow does, who does it and with which data. The
+description is the source, the skeleton of the executable workflow definition is generated from it.
 
 - [Specification](SPEC.md) (draft)
 
@@ -34,6 +34,24 @@ dotnet run --project src/FlowBizSpec.Cli -- check - --kind markdown < docs/order
 
 Errors are printed as `file:line:column: error CODE: message`. The exit code is 0 without
 errors, 1 with errors and 2 when the command is wrong or the file cannot be read.
+
+## Generating a definition
+
+`flowbiz generate` creates a JSON definition for each flow in the file and prints its path. The
+definition is created next to the description, or in the folder given by `--output`:
+
+```bash
+dotnet run --project src/FlowBizSpec.Cli -- generate docs/order.flowbiz
+dotnet run --project src/FlowBizSpec.Cli -- generate docs/order.flowbiz --output definitions
+```
+
+Every flow, step and loop needs an id, for example `step..payment`. The definition contains steps
+and arrows, what each step calls and how exactly a condition is evaluated is filled in by hand. See
+[Appendix B](SPEC.md#appendix-b-generated-definition) for its shape and
+[section 6](SPEC.md#6-checks) for what cannot be generated yet.
+
+With any error nothing is created and the exit code is 1. An existing definition is never
+overwritten, the command ends with 2 instead.
 
 ## License
 

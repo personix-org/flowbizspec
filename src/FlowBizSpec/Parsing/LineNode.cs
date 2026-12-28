@@ -1,6 +1,4 @@
-using FlowBizSpec.Parsing;
-
-namespace FlowBizSpec.Checking;
+namespace FlowBizSpec.Parsing;
 
 /// <summary>A line with the lines nested under it.</summary>
 /// <param name="line">The line, null for the root that holds the top-level lines.</param>

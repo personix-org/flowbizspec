@@ -62,6 +62,87 @@ public sealed class CliProcessTests : IDisposable
     }
 
     [Fact]
+    public async Task Cli_CheckWithTry_ExitsWithZero()
+    {
+        Write("order.flowbiz", "FLOW a\n  TRY\n    Zaplať.\n  ON FAILURE\n    FAIL peníze nedorazily\n");
+
+        (await RunAsync(null, "check", "order.flowbiz")).ExitCode.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Cli_Generate_WritesTheDefinitionNextToTheDescription()
+    {
+        Directory.CreateDirectory(Path.Combine(_directory, "docs"));
+        string description = Path.Combine("docs", "order.flowbiz");
+        Write(description, "FLOW Objednávka flow..order\n  Ověř zboží. step..check\n  Zaplať. step..payment\n");
+
+        (int exitCode, string output, string error) = await RunAsync(null, "generate", description);
+
+        string definition = Path.Combine("docs", "order.json");
+        (exitCode, output.TrimEnd(), error).ShouldBe((0, definition, string.Empty));
+        (await File.ReadAllTextAsync(Path.Combine(_directory, definition))).ShouldContain("Ověř zboží.");
+    }
+
+    [Fact]
+    public async Task Cli_GenerateWithAnOutputFolder_WritesThere()
+    {
+        Write("order.flowbiz", "FLOW a flow..a\n  One. step..one\nFLOW b flow..b\n  Two. step..two\n");
+        string folder = Path.Combine("out", "definitions");
+
+        (int exitCode, string output, _) = await RunAsync(null, "generate", "order.flowbiz", "--output", folder);
+
+        exitCode.ShouldBe(0);
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ShouldBe([Path.Combine(folder, "a.json"), Path.Combine(folder, "b.json")]);
+        Directory.GetFiles(Path.Combine(_directory, folder)).Length.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Cli_GenerateWithTwoErrors_PrintsBothAndExitsWithOne()
+    {
+        Write("order.flowbiz", "FLOW a flow..a\n  Pack the item.\n  WAIT 2 days\n");
+
+        (int exitCode, string output, _) = await RunAsync(null, "generate", "order.flowbiz");
+
+        exitCode.ShouldBe(1);
+        output.ReplaceLineEndings("\n").ShouldBe(
+            "order.flowbiz:2:3: error FBS0031: Step has no id. Add a tag, for example 'step..pack-the-item'\n"
+            + "order.flowbiz:3:3: error FBS0033: 'WAIT' cannot be generated into a definition yet\n");
+    }
+
+    [Fact]
+    public async Task Cli_GenerateWithAMissingId_WritesNothingAndExitsWithOne()
+    {
+        Write("order.flowbiz", "FLOW a flow..a\n  One. step..one\n  Two.\n");
+
+        (await RunAsync(null, "generate", "order.flowbiz")).ExitCode.ShouldBe(1);
+
+        Directory.GetFiles(_directory).ShouldHaveSingleItem().ShouldEndWith("order.flowbiz");
+    }
+
+    [Fact]
+    public async Task Cli_GenerateWithAnUnreadableFile_ExitsWithTwo()
+    {
+        (int exitCode, string output, string error) = await RunAsync(null, "generate", "missing.flowbiz");
+
+        (exitCode, output).ShouldBe((2, string.Empty));
+        error.TrimEnd().ShouldBe("flowbiz: File not found: missing.flowbiz");
+    }
+
+    [Fact]
+    public async Task Cli_GenerateOverAnExistingDefinition_ExitsWithTwo()
+    {
+        Write("order.flowbiz", "FLOW a flow..order\n  One. step..one\n");
+        Write("order.json", "mine");
+
+        (int exitCode, string output, string error) = await RunAsync(null, "generate", "order.flowbiz");
+
+        (exitCode, output).ShouldBe((2, string.Empty));
+        error.TrimEnd().ShouldBe("flowbiz: order.json already exists and was not changed");
+        (await File.ReadAllTextAsync(Path.Combine(_directory, "order.json"))).ShouldBe("mine");
+    }
+
+    [Fact]
     public async Task Cli_WithoutArguments_PrintsUsageAndExitsWithTwo()
     {
         (int exitCode, _, string error) = await RunAsync(null);

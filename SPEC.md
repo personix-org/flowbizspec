@@ -4,7 +4,7 @@ status: draft
 version: 0.1.0
 language: en
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-25
 ---
 
 # FlowBizSpec
@@ -12,9 +12,12 @@ updated: 2026-12-15
 ## 1. Purpose
 
 FlowBizSpec describes a flow, or a group of flows, so that people who do not write code can
-read it. It is a **supplementary description**. The executable definition stays where it is
-(in FlowGate, a JSON definition with conditions in CEL). FlowBizSpec does not replace it and
-nothing is ever executed from it.
+read it. The description is the **source**. A person writes it first and the skeleton of the
+executable definition is generated from it (in FlowGate, a JSON definition with conditions in CEL).
+
+An engine runs the definition, never the description itself. A sentence does not say what exactly
+to call or how to evaluate a condition, so the skeleton leaves a place for both and they are filled
+in there.
 
 The flow author, and where relevant the operator, is responsible for the description being
 correct, accurate and readable. Tools can check the syntax and whether the description matches
@@ -77,13 +80,13 @@ indented under a keyword belongs to its block.
 Conditions, events, lists and durations are written in plain words, e.g. `AT MOST 2 days`.
 Their exact form is kept in the executable definition.
 
-A description may contain loops even where the executing engine does not support them,
-because the description is never executed.
+The language is not limited by what an engine can run or what can be generated today. Section 6
+lists what cannot be generated yet.
 
 ## 5. Tags
 
-Tags add to a sentence who performs the step, which data it uses and which step of the
-definition it refers to. A tag is written as **key, two dots, value**.
+Tags add to a sentence who performs the step, which data it uses and which id the step has in the
+definition. A tag is written as **key, two dots, value**.
 
 ```
 actor..jane
@@ -106,14 +109,20 @@ input..order.items
 
 | Tag | Meaning | Inherited |
 |---|---|---|
-| `flow..<id>` | Reference to a flow definition. On `FLOW` and `RUN FLOW` lines. | no |
-| `step..<id>` | Reference to a step of the definition. | no |
+| `flow..<id>` | Id of the flow. On a `FLOW` line it names the flow, on a `RUN FLOW` line it says which flow runs. | no |
+| `step..<id>` | Id of the step in the definition. On sentences, loops and `RUN FLOW` lines. | no |
 | `actor..<who>` | The person, role or system that performs the step. | yes |
 | `input..<data>` | Data the step needs. May repeat. | no |
 | `output..<data>` | Data the step produces. May repeat. | no |
 
 **Inheritance.** A tag on a keyword line applies to every line in its block. A tag on a nested
 line takes precedence over the inherited one.
+
+**Ids.** They are optional while a description is only read or checked. To generate a definition
+from it, every `FLOW` and `RUN FLOW` needs `flow..` and every sentence, `FOR EACH`, `WHILE`,
+`REPEAT` and `RUN FLOW` needs `step..`. A step id is unique within its flow, a flow id within the
+file. The person who writes the description chooses them, because the text of a sentence may change
+and the id must not. A line that only explains something is written as a comment.
 
 **Custom tags.** Any other tag with valid syntax is allowed, e.g. `crm.ticket..123` or
 `priority..high`. It is not an error and it is not inherited. Highlighting shows standard tags
@@ -136,10 +145,22 @@ plugins call them.
 - a tag whose key or value contains characters that are not allowed,
 - a block with no lines.
 
-**Consistency with the definition** (error), when the definition is supplied:
+**Generating a definition** (error), checked only when a definition is generated and the syntax is
+correct:
+- a missing id, an id used twice, or an id on a line that cannot have one,
+- a condition, a list, a step or `RUN FLOW` without text, or a flow without steps,
+- a text after `ELSE`, which is most likely a missing `ELSE IF`,
+- a step that can never run, because the flow ends before it,
+- what cannot be generated yet: `TRY`, `WAIT`, `WAIT UNTIL`, `FAIL`, a `FLOW` inside another flow, and
+  `FINISH` inside a loop or a parallel branch.
+
+With any error no definition is created, not even for the other flows of the file. `RUN FLOW` may
+refer to a flow that is described elsewhere.
+
+**Consistency with the definition** (error), when the definition is supplied. Not implemented yet:
 - `flow..` refers to a definition that does not exist,
-- `step..` refers to a step that is not in the definition,
-- a step of the definition that no `step..` refers to.
+- the graph of the description, i.e. its steps, arrows and conditions, differs from the graph of the
+  definition.
 
 Readability and truthfulness of sentences are not checked.
 
@@ -196,7 +217,7 @@ FLOW Order fulfillment flow..order actor..eshop
   ON TIMEOUT
     Alert the sales rep about the delayed shipment. step..delay actor..sales-rep
 
-  FOR EACH item IN the order
+  FOR EACH item IN the order step..reviews
     Send the customer a review request for the item. step..review actor..eshop input..order.items
   FINISH
 ```
@@ -206,9 +227,9 @@ FLOW Order fulfillment flow..order actor..eshop
 Built one at a time, each with its own review:
 
 1. A C# library and command-line tool, released on NuGet: the checks from section 6, a
-   description skeleton generated from the definition, and export to Mermaid and Excalidraw.
+   definition skeleton generated from the description, and export to Mermaid and Excalidraw.
    The library checks a file or text passed to it.
-2. An assistant skill and an n8n flow that fill sentences into the skeleton.
+2. An assistant skill and an n8n flow that help write a description and fill in the skeleton.
 3. A TypeScript library, released on npm, with the same checks, for editor plugins.
 4. A TextMate grammar for highlighting in VS Code, Sublime Text and GitHub.
 5. An Obsidian plugin and a VS Code extension with highlighting and checks, both on top of the
@@ -235,3 +256,55 @@ The state is a marker at the start of the line. Authors never write it into a de
 | `.x` | `Finished`, done |
 | `.f` | `Failed`, failed |
 | `.r` | `WillNotRun`, will not run |
+
+## Appendix B. Generated definition
+
+This appendix is not part of the language. It describes the skeleton generated for FlowGate, one
+JSON file named after the id of each flow.
+
+```json
+{
+  "id": "order",
+  "conditions": [
+    { "id": "condition-1", "text": "all items are in stock", "expression": null }
+  ],
+  "steps": [
+    {
+      "id": "reservation",
+      "name": "Reserve the goods.",
+      "previousSteps": [{ "step": "$start" }],
+      "action": null
+    },
+    {
+      "id": "payment",
+      "name": "Charge the card.",
+      "previousSteps": [
+        { "step": "reservation", "when": [{ "condition": "condition-1", "is": true }] }
+      ],
+      "action": null
+    }
+  ]
+}
+```
+
+- `action` and `expression` are `null` until they are filled in by hand.
+- `previousSteps` are the arrows into the step. `$start` is the beginning of the flow, or of one pass
+  of a loop. A step with several arrows waits until it is decided which of them are taken.
+- `when` belongs to the arrow, not to the step, and all of it has to hold. The block of `ELSE` requires
+  the same condition with `"is": false`. Two arrows may lead from the same step under different
+  conditions.
+- A condition has one value within one run of the flow, or within one pass of the loop it is in. It is
+  evaluated once, from the data available when the flow gets to it, and every arrow that refers to it
+  uses that value. A condition right after parallel branches is evaluated once all of them finish.
+  The condition of a loop is evaluated again for every pass.
+- A loop is one step with its own `steps` and with `repeat` in place of `name` and `action`. No arrow
+  leads back. `repeat` is one of
+  - `{ "kind": "while", "condition": "<id>" }`, checked before each pass,
+  - `{ "kind": "until", "condition": "<id>" }`, checked after each pass,
+  - `{ "kind": "forEach", "list": { "text": "item IN the order", "expression": null } }`.
+- `RUN FLOW` is a step with the action `{ "kind": "flow", "parameters": { "flow": "<id>" } }`.
+  A flow described in the same file is referred to exactly by its id, any other id is copied as written.
+- `STARTS WHEN`, comments, names of flows and branches, a text after `REPEAT`, `IN PARALLEL` and
+  `FINISH`, and all tags except `flow` and `step` stay in the description only.
+
+An existing definition is never overwritten.

@@ -70,6 +70,45 @@ public sealed class CliApplicationTests : IDisposable
         _output.ToString().ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task RunAsync_GenerateWithAValidFile_PrintsThePathOfTheDefinition()
+    {
+        string path = Write("order.flowbiz", "FLOW a flow..order\n  One. step..one\n");
+
+        (await RunAsync([], "generate", path)).ShouldBe(CliApplication.Success);
+
+        _output.ToString().ShouldBe($"{Path.Combine(_directory, "order.json")}\n");
+        _error.ToString().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task RunAsync_GenerateWithErrors_PrintsThemWithThePathAsGiven()
+    {
+        string path = Write("order.flowbiz", "FLOW a flow..order\n  One.\n");
+
+        (await RunAsync([], "generate", path)).ShouldBe(CliApplication.ErrorsFound);
+
+        _output.ToString().ShouldStartWith($"{path}:2:3: error FBS0031: ");
+    }
+
+    [Fact]
+    public async Task RunAsync_GenerateIntoAFile_PrintsTheReason()
+    {
+        string path = Write("order.flowbiz", "FLOW a flow..order\n  One. step..one\n");
+
+        (await RunAsync([], "generate", path, "--output", path)).ShouldBe(CliApplication.CannotRun);
+
+        _error.ToString().ShouldBe($"flowbiz: Definition cannot be written: {Path.Combine(path, "order.json")}\n");
+    }
+
+    [Fact]
+    public async Task RunAsync_WithAWrongGenerateCommand_PrintsItsUsage()
+    {
+        (await RunAsync([], "generate")).ShouldBe(CliApplication.CannotRun);
+
+        _error.ToString().ShouldContain("--output");
+    }
+
     [Theory]
     [InlineData]
     [InlineData("check")]
@@ -89,6 +128,7 @@ public sealed class CliApplicationTests : IDisposable
     [Theory]
     [InlineData("--help")]
     [InlineData("check", "--help")]
+    [InlineData("generate", "--help")]
     public async Task RunAsync_WithHelp_PrintsUsageAndReturnsSuccess(params string[] args)
     {
         (await RunAsync([], args)).ShouldBe(CliApplication.Success);
@@ -99,7 +139,8 @@ public sealed class CliApplicationTests : IDisposable
 
     private Task<int> RunAsync(byte[] input, params string[] args)
     {
-        CliApplication application = new(new FlowBizChecker(), new MemoryStream(input), _output, _error);
+        CliApplication application = new(
+            new FlowBizChecker(), new FlowBizGenerator(), new MemoryStream(input), _output, _error);
         return application.RunAsync(args);
     }
 

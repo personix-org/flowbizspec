@@ -18,40 +18,33 @@ internal static class StructureChecker
             [.. lines.Where(line => line.Kind is not (LineKindEnum.Empty or LineKindEnum.Comment))];
         List<DiagnosticModel> diagnostics = [];
 
-        CheckBlock(BuildTree(content, diagnostics), diagnostics);
+        LineNode root = LineTree.Build(content);
+        CheckNesting(root, diagnostics);
+        CheckBlock(root, diagnostics);
         CheckEmptyBlocks(content, diagnostics);
         return diagnostics;
     }
 
-    private static LineNode BuildTree(LineModel[] content, List<DiagnosticModel> diagnostics)
+    private static void CheckNesting(LineNode parent, List<DiagnosticModel> diagnostics)
     {
-        LineNode root = new(null, -1);
-        Stack<LineNode> open = new([root]);
-        foreach (LineModel line in content)
+        for (int index = 0; index < parent.Children.Count; index++)
         {
-            while (open.Peek().Level >= line.Level)
+            LineNode node = parent.Children[index];
+            if (FindNestingProblem(parent, index) is { } problem)
             {
-                open.Pop().HasUncertainEnd = line.HasInvalidIndentation;
+                diagnostics.Add(Error(DiagnosticCodes.InvalidIndentation, node.Line!, problem));
             }
 
-            LineNode parent = open.Peek();
-            if (FindNestingProblem(parent, line) is { } problem)
-            {
-                diagnostics.Add(Error(DiagnosticCodes.InvalidIndentation, line, problem));
-            }
-
-            LineNode node = new(line, line.Level);
-            parent.Children.Add(node);
-            open.Push(node);
+            CheckNesting(node, diagnostics);
         }
-
-        return root;
     }
 
-    private static string? FindNestingProblem(LineNode parent, LineModel line)
+    private static string? FindNestingProblem(LineNode parent, int index)
     {
+        LineModel line = parent.Children[index].Line!;
+
         // Lines of one block share their indentation, so the first of them reports it for all.
-        bool isReported = parent.Children.Count > 0 && parent.Children[^1].Level == line.Level;
+        bool isReported = index > 0 && parent.Children[index - 1].Level == line.Level;
         if (isReported || line.HasInvalidIndentation || parent.Line is { HasInvalidIndentation: true })
         {
             return null;
